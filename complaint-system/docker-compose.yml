@@ -1,0 +1,264 @@
+version: '3.8'
+
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: admin
+      RABBITMQ_DEFAULT_PASS: admin123
+      RABBITMQ_ENABLED_PLUGINS_FILE: /etc/rabbitmq/enabled_plugins
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+      - ./rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 15
+      start_period: 40s
+    networks:
+      - complaint-network
+
+  mongo-citizen:
+    image: mongo:6
+    container_name: mongo-citizen
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-citizen-data:/data/db
+    networks:
+      - complaint-network
+
+  mongo-fire:
+    image: mongo:6
+    container_name: mongo-fire
+    ports:
+      - "27018:27017"
+    volumes:
+      - mongo-fire-data:/data/db
+    networks:
+      - complaint-network
+
+  mongo-police:
+    image: mongo:6
+    container_name: mongo-police
+    ports:
+      - "27019:27017"
+    volumes:
+      - mongo-police-data:/data/db
+    networks:
+      - complaint-network
+
+  mongo-power:
+    image: mongo:6
+    container_name: mongo-power
+    ports:
+      - "27020:27017"
+    volumes:
+      - mongo-power-data:/data/db
+    networks:
+      - complaint-network
+
+  mongo-flood:
+    image: mongo:6
+    container_name: mongo-flood
+    ports:
+      - "27021:27017"
+    volumes:
+      - mongo-flood-data:/data/db
+    networks:
+      - complaint-network
+
+  mongo-hospital:
+    image: mongo:6
+    container_name: mongo-hospital
+    ports:
+      - "27022:27017"
+    volumes:
+      - mongo-hospital-data:/data/db
+    networks:
+      - complaint-network
+
+  mongo-agriculture:
+    image: mongo:6
+    container_name: mongo-agriculture
+    ports:
+      - "27023:27017"
+    volumes:
+      - mongo-agriculture-data:/data/db
+    networks:
+      - complaint-network
+
+  citizen-service:
+    build: ./citizen-service
+    container_name: citizen-service
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      MONGO_URI: mongodb://mongo-citizen:27017/citizendb
+      RABBITMQ_URL: amqp://admin:admin123@rabbitmq:5672
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      mongo-citizen:
+        condition: service_started
+    networks:
+      - complaint-network
+    restart: on-failure
+
+  fire-service:
+    build: ./fire-service
+    container_name: fire-service
+    ports:
+      - "3001:3001"
+    environment:
+      PORT: 3001
+      MONGO_URI: mongodb://mongo-fire:27017/firedb
+      RABBITMQ_URL: amqp://admin:admin123@rabbitmq:5672
+      QUEUE_NAME: fire_queue
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      mongo-fire:
+        condition: service_started
+    networks:
+      - complaint-network
+    restart: on-failure
+
+  police-service:
+    build: ./police-service
+    container_name: police-service
+    ports:
+      - "3002:3002"
+    environment:
+      PORT: 3002
+      MONGO_URI: mongodb://mongo-police:27017/policedb
+      RABBITMQ_URL: amqp://admin:admin123@rabbitmq:5672
+      QUEUE_NAME: police_queue
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      mongo-police:
+        condition: service_started
+    networks:
+      - complaint-network
+    restart: on-failure
+
+  power-service:
+    build: ./power-service
+    container_name: power-service
+    ports:
+      - "3003:3003"
+    environment:
+      PORT: 3003
+      MONGO_URI: mongodb://mongo-power:27017/powerdb
+      RABBITMQ_URL: amqp://admin:admin123@rabbitmq:5672
+      QUEUE_NAME: power_queue
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      mongo-power:
+        condition: service_started
+    networks:
+      - complaint-network
+    restart: on-failure
+
+  flood-service:
+    build: ./flood-service
+    container_name: flood-service
+    ports:
+      - "3004:3004"
+    environment:
+      PORT: 3004
+      MONGO_URI: mongodb://mongo-flood:27017/flooddb
+      RABBITMQ_URL: amqp://admin:admin123@rabbitmq:5672
+      QUEUE_NAME: flood_queue
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      mongo-flood:
+        condition: service_started
+    networks:
+      - complaint-network
+    restart: on-failure
+
+  hospital-service:
+    build: ./hospital-service
+    container_name: hospital-service
+    ports:
+      - "3005:3005"
+    environment:
+      PORT: 3005
+      MONGO_URI: mongodb://mongo-hospital:27017/hospitaldb
+      RABBITMQ_URL: amqp://admin:admin123@rabbitmq:5672
+      QUEUE_NAME: hospital_queue
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      mongo-hospital:
+        condition: service_started
+    networks:
+      - complaint-network
+    restart: on-failure
+
+  agriculture-service:
+    build: ./agriculture-service
+    container_name: agriculture-service
+    ports:
+      - "3006:3006"
+    environment:
+      PORT: 3006
+      MONGO_URI: mongodb://mongo-agriculture:27017/agriculturedb
+      RABBITMQ_URL: amqp://admin:admin123@rabbitmq:5672
+      QUEUE_NAME: agriculture_queue
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      mongo-agriculture:
+        condition: service_started
+    networks:
+      - complaint-network
+    restart: on-failure
+
+  government-service:
+    build: ./government-service
+    container_name: government-service
+    ports:
+      - "3007:3007"
+    environment:
+      PORT: 3007
+      FIRE_SERVICE_URL: http://fire-service:3001
+      POLICE_SERVICE_URL: http://police-service:3002
+      POWER_SERVICE_URL: http://power-service:3003
+      FLOOD_SERVICE_URL: http://flood-service:3004
+      HOSPITAL_SERVICE_URL: http://hospital-service:3005
+      AGRICULTURE_SERVICE_URL: http://agriculture-service:3006
+    depends_on:
+      - fire-service
+      - police-service
+      - power-service
+      - flood-service
+      - hospital-service
+      - agriculture-service
+    networks:
+      - complaint-network
+    restart: on-failure
+
+networks:
+  complaint-network:
+    driver: bridge
+
+volumes:
+  rabbitmq-data:
+  mongo-citizen-data:
+  mongo-fire-data:
+  mongo-police-data:
+  mongo-power-data:
+  mongo-flood-data:
+  mongo-hospital-data:
+  mongo-agriculture-data:

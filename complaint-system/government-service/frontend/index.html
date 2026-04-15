@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Government Monitoring Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #06080f;
+      --surface: #0c1120;
+      --surface2: #121a2e;
+      --border: #182035;
+      --text: #e2e8f0;
+      --text-muted: #475569;
+      --text-dim: #7c90ae;
+      --gold: #f59e0b;
+      --blue: #3b82f6;
+      --cyan: #06b6d4;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Sora', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 60% 35% at 50% 0%, rgba(245,158,11,0.06) 0%, transparent 55%),
+        radial-gradient(ellipse 40% 25% at 0% 50%, rgba(59,130,246,0.05) 0%, transparent 50%),
+        radial-gradient(ellipse 40% 25% at 100% 50%, rgba(6,182,212,0.04) 0%, transparent 50%);
+      pointer-events: none;
+    }
+
+    /* HEADER */
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      border-bottom: 1px solid var(--border);
+      background: rgba(6,8,15,0.92);
+      backdrop-filter: blur(16px);
+      padding: 0 40px;
+    }
+
+    .header-inner {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 16px 0;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .gov-seal {
+      width: 48px;
+      height: 48px;
+      background: linear-gradient(135deg, rgba(245,158,11,0.2), rgba(245,158,11,0.05));
+      border: 1px solid rgba(245,158,11,0.3);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+    }
+
+    .gov-info { flex: 1; }
+    .gov-info h1 { font-size: 16px; font-weight: 800; letter-spacing: 0.5px; }
+    .gov-info p { font-size: 11px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .header-stat {
+      text-align: center;
+      padding: 8px 16px;
+      border-left: 1px solid var(--border);
+    }
+
+    .header-stat-val {
+      font-size: 20px;
+      font-weight: 800;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .header-stat-lbl { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+
+    .live-indicator {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--success);
+      padding: 6px 14px;
+      background: rgba(16,185,129,0.08);
+      border: 1px solid rgba(16,185,129,0.2);
+      border-radius: 20px;
+    }
+
+    .live-dot { width: 7px; height: 7px; background: var(--success); border-radius: 50%; animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.85)} }
+
+    /* MAIN */
+    .main { max-width: 1400px; margin: 0 auto; padding: 32px 40px; }
+
+    /* DEPARTMENT OVERVIEW GRID */
+    .dept-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+
+    .dept-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .dept-card:hover, .dept-card.active {
+      transform: translateY(-2px);
+    }
+
+    .dept-card.active {
+      border-color: var(--filter-color, var(--blue));
+      background: color-mix(in srgb, var(--filter-color, var(--blue)) 8%, var(--surface));
+    }
+
+    .dept-emoji { font-size: 24px; margin-bottom: 8px; }
+    .dept-name { font-size: 11px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; }
+    .dept-count { font-size: 26px; font-weight: 800; font-family: 'JetBrains Mono', monospace; }
+    .dept-breakdown {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .db-pill {
+      font-size: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .db-pending { background: rgba(245,158,11,0.12); color: var(--warning); }
+    .db-progress { background: rgba(59,130,246,0.12); color: var(--blue); }
+    .db-done { background: rgba(16,185,129,0.12); color: var(--success); }
+
+    /* FILTERS */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .section-title::before { content: ''; width: 3px; height: 14px; background: var(--gold); border-radius: 2px; }
+
+    .filter-btn {
+      font-size: 11px;
+      padding: 6px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text-dim);
+      cursor: pointer;
+      font-family: 'Sora', sans-serif;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+
+    .filter-btn:hover { border-color: var(--gold); color: var(--gold); }
+    .filter-btn.active { border-color: var(--gold); background: rgba(245,158,11,0.1); color: var(--gold); }
+
+    .search-input {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 14px;
+      color: var(--text);
+      font-family: 'Sora', sans-serif;
+      font-size: 13px;
+      outline: none;
+      width: 220px;
+      transition: border-color 0.2s;
+    }
+
+    .search-input:focus { border-color: var(--gold); }
+
+    .refresh-btn {
+      font-size: 12px;
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text-dim);
+      cursor: pointer;
+      font-family: 'Sora', sans-serif;
+      transition: all 0.2s;
+    }
+
+    .refresh-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+    .refresh-btn.spinning { animation: spin 1s linear infinite; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+    /* TABLE */
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    thead th {
+      text-align: left;
+      padding: 14px 18px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface2);
+      white-space: nowrap;
+    }
+
+    tbody tr {
+      border-bottom: 1px solid rgba(24,32,53,0.6);
+      transition: background 0.15s;
+    }
+
+    tbody tr:hover { background: rgba(255,255,255,0.02); }
+    tbody tr:last-child { border-bottom: none; }
+
+    td {
+      padding: 14px 18px;
+      vertical-align: middle;
+      color: var(--text-dim);
+    }
+
+    .td-dept {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .dept-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .td-name { color: var(--text); font-weight: 600; }
+    .td-location { color: var(--cyan); font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+    .td-desc { max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .td-date { font-family: 'JetBrains Mono', monospace; font-size: 11px; white-space: nowrap; }
+
+    .status-pill {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 10px;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+      white-space: nowrap;
+    }
+
+    .pill-Pending { background: rgba(245,158,11,0.12); color: var(--warning); border: 1px solid rgba(245,158,11,0.25); }
+    .pill-In-Progress { background: rgba(59,130,246,0.12); color: var(--blue); border: 1px solid rgba(59,130,246,0.25); }
+    .pill-Completed { background: rgba(16,185,129,0.12); color: var(--success); border: 1px solid rgba(16,185,129,0.25); }
+
+    .empty-row td {
+      text-align: center;
+      padding: 60px;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    .table-footer {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: 'JetBrains Mono', monospace;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .last-updated { color: var(--text-muted); font-size: 11px; }
+
+    @media (max-width: 1100px) {
+      .dept-grid { grid-template-columns: repeat(3, 1fr); }
+      .main { padding: 24px 20px; }
+    }
+
+    @media (max-width: 640px) {
+      .dept-grid { grid-template-columns: repeat(2, 1fr); }
+      .header-meta { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="header-inner">
+      <div class="gov-seal">🏛️</div>
+      <div class="gov-info">
+        <h1>GOVERNMENT MONITORING PORTAL</h1>
+        <p>complaint.management.system → aggregator → port 3007</p>
+      </div>
+      <div class="header-meta">
+        <div class="header-stat">
+          <div class="header-stat-val" id="hstat-total" style="color:#e2e8f0">—</div>
+          <div class="header-stat-lbl">Total</div>
+        </div>
+        <div class="header-stat">
+          <div class="header-stat-val" id="hstat-pending" style="color:#f59e0b">—</div>
+          <div class="header-stat-lbl">Pending</div>
+        </div>
+        <div class="header-stat">
+          <div class="header-stat-val" id="hstat-progress" style="color:#3b82f6">—</div>
+          <div class="header-stat-lbl">In Progress</div>
+        </div>
+        <div class="header-stat">
+          <div class="header-stat-val" id="hstat-done" style="color:#10b981">—</div>
+          <div class="header-stat-lbl">Resolved</div>
+        </div>
+        <div class="live-indicator">
+          <div class="live-dot"></div> LIVE MONITOR
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- Department Overview -->
+    <div class="dept-grid" id="dept-grid">
+      <!-- dynamically rendered -->
+    </div>
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+      <div class="section-title">All Complaints</div>
+      <button class="filter-btn active" onclick="setStatusFilter('all', this)">All</button>
+      <button class="filter-btn" onclick="setStatusFilter('Pending', this)">Pending</button>
+      <button class="filter-btn" onclick="setStatusFilter('In Progress', this)">In Progress</button>
+      <button class="filter-btn" onclick="setStatusFilter('Completed', this)">Completed</button>
+      <input type="text" class="search-input" id="search" placeholder="Search name, location..." oninput="applyFilters()" />
+      <button class="refresh-btn" id="refresh-btn" onclick="loadData()">↻ Refresh</button>
+    </div>
+
+    <!-- Table -->
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Department</th>
+            <th>Complainant</th>
+            <th>Location</th>
+            <th>Description</th>
+            <th>Status</th>
+            <th>Date & Time</th>
+          </tr>
+        </thead>
+        <tbody id="table-body">
+          <tr><td colspan="6" style="text-align:center;padding:40px;color:#475569">Loading data from all departments...</td></tr>
+        </tbody>
+      </table>
+      <div class="table-footer">
+        <span id="result-count">—</span>
+        <span class="last-updated" id="last-updated">Never updated</span>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const DEPT_META = {
+      fire:        { label: 'Fire Emergency',      emoji: '🔥', color: '#ef4444' },
+      police:      { label: 'Police',              emoji: '👮', color: '#8b5cf6' },
+      power:       { label: 'Power & Electricity', emoji: '⚡', color: '#f59e0b' },
+      flood:       { label: 'Flood Management',    emoji: '🌊', color: '#06b6d4' },
+      hospital:    { label: 'Hospital & Health',   emoji: '🏥', color: '#10b981' },
+      agriculture: { label: 'Agriculture',         emoji: '🌾', color: '#84cc16' }
+    };
+
+    let allComplaints = [];
+    let statusFilter = 'all';
+    let deptFilter = 'all';
+    let activeDeptBtn = null;
+
+    function setStatusFilter(status, btn) {
+      statusFilter = status;
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      applyFilters();
+    }
+
+    function setDeptFilter(dept, btn) {
+      if (deptFilter === dept) {
+        deptFilter = 'all';
+        btn.classList.remove('active');
+        activeDeptBtn = null;
+      } else {
+        deptFilter = dept;
+        if (activeDeptBtn) activeDeptBtn.classList.remove('active');
+        btn.classList.add('active');
+        activeDeptBtn = btn;
+        if (dept !== 'all') {
+          btn.style.setProperty('--filter-color', DEPT_META[dept]?.color || '#3b82f6');
+        }
+      }
+      applyFilters();
+    }
+
+    function applyFilters() {
+      const search = document.getElementById('search').value.toLowerCase();
+      let filtered = allComplaints;
+
+      if (statusFilter !== 'all') {
+        filtered = filtered.filter(c => c.status === statusFilter);
+      }
+      if (deptFilter !== 'all') {
+        filtered = filtered.filter(c => c.department === deptFilter);
+      }
+      if (search) {
+        filtered = filtered.filter(c =>
+          c.name.toLowerCase().includes(search) ||
+          c.location.toLowerCase().includes(search) ||
+          c.description.toLowerCase().includes(search)
+        );
+      }
+
+      renderTable(filtered);
+    }
+
+    function renderDeptGrid(byDepartment) {
+      const grid = document.getElementById('dept-grid');
+      grid.innerHTML = Object.entries(byDepartment).map(([dept, info]) => `
+        <div class="dept-card" onclick="setDeptFilter('${dept}', this)" id="dcard-${dept}">
+          <div class="dept-emoji">${info.emoji}</div>
+          <div class="dept-name">${info.label}</div>
+          <div class="dept-count" style="color:${info.color}">${info.total}</div>
+          <div class="dept-breakdown">
+            <span class="db-pill db-pending">${info.pending}P</span>
+            <span class="db-pill db-progress">${info.inProgress}IP</span>
+            <span class="db-pill db-done">${info.completed}C</span>
+          </div>
+        </div>`).join('');
+    }
+
+    function renderTable(complaints) {
+      const tbody = document.getElementById('table-body');
+      document.getElementById('result-count').textContent = `Showing ${complaints.length} complaint${complaints.length !== 1 ? 's' : ''}`;
+
+      if (!complaints.length) {
+        tbody.innerHTML = `<tr class="empty-row"><td colspan="6">No complaints match the current filters</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = complaints.map(c => {
+        const statusClass = c.status.replace(' ', '-');
+        const date = new Date(c.submittedAt || c.createdAt);
+        const dateStr = date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+        const timeStr = date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+        return `<tr>
+          <td>
+            <div class="td-dept">
+              <div class="dept-dot" style="background:${c.departmentColor}"></div>
+              <span>${c.departmentEmoji} ${c.departmentLabel}</span>
+            </div>
+          </td>
+          <td class="td-name">${escHtml(c.name)}</td>
+          <td class="td-location">📍 ${escHtml(c.location)}</td>
+          <td class="td-desc" title="${escHtml(c.description)}">${escHtml(c.description)}</td>
+          <td><span class="status-pill pill-${statusClass}">${c.status}</span></td>
+          <td class="td-date">${dateStr}<br/><span style="color:#475569">${timeStr}</span></td>
+        </tr>`;
+      }).join('');
+    }
+
+    function escHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    async function loadData() {
+      const btn = document.getElementById('refresh-btn');
+      btn.textContent = '↻';
+      btn.classList.add('spinning');
+
+      try {
+        const res = await fetch('/api/complaints');
+        const data = await res.json();
+
+        allComplaints = data.complaints || [];
+
+        // Update header stats
+        document.getElementById('hstat-total').textContent = data.stats.total;
+        document.getElementById('hstat-pending').textContent = data.stats.pending;
+        document.getElementById('hstat-progress').textContent = data.stats.inProgress;
+        document.getElementById('hstat-done').textContent = data.stats.completed;
+
+        // Render department grid
+        renderDeptGrid(data.byDepartment);
+
+        // Apply current filters to new data
+        applyFilters();
+
+        // Update last updated time
+        document.getElementById('last-updated').textContent =
+          'Last updated: ' + new Date().toLocaleTimeString('en-IN');
+
+      } catch (err) {
+        console.error('Failed to load data:', err);
+        document.getElementById('table-body').innerHTML =
+          `<tr class="empty-row"><td colspan="6">⚠ Failed to connect to department services. Retrying...</td></tr>`;
+      } finally {
+        btn.classList.remove('spinning');
+        btn.textContent = '↻ Refresh';
+      }
+    }
+
+    // Initial load
+    loadData();
+
+    // Auto-refresh every 15 seconds
+    setInterval(loadData, 15000);
+  </script>
+</body>
+</html>
